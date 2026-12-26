@@ -2,9 +2,25 @@ import time, pandas as pd, plotly.express as px, streamlit as st
 from insightiq import data, eda, explain, llm, ml, models, query, report, sources
 
 st.set_page_config("InsightIQ", "📊", layout="wide")
-st.markdown("<style>[data-testid=stMetric]{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;box-shadow:0 1px 3px #0001}[data-testid=stMetric] *{color:#0f172a}</style>", unsafe_allow_html=True)
-st.title("InsightIQ"); st.caption("Transform business data into intelligent decisions.")
-page = st.sidebar.radio("Navigate", ["Dashboard", "Data", "Analytics", "Prediction", "Models", "Assistant", "Reports", "Settings"])
+px.defaults.template = "plotly_white"
+px.defaults.color_discrete_sequence = ["#4F46E5"]
+st.markdown("""<style>
+.stApp {background:#F6F7FB}
+.block-container {max-width:1200px;padding-top:3.5rem}
+[data-testid=stSidebar] {background:#fff;border-right:1px solid #E5E7EB}
+.hero {background:linear-gradient(120deg,#312E81,#4F46E5 60%,#0EA5E9);border-radius:18px;padding:28px 32px;margin-bottom:20px}
+.hero h1 {color:#fff;margin:0;padding:0;font-size:2rem}
+.hero p {color:#E0E7FF;margin:6px 0 0}
+[data-testid=stMetric] {background:#fff;border:1px solid #E5E7EB;border-top:4px solid #4F46E5;border-radius:14px;padding:18px;box-shadow:0 6px 18px #1E1B4B0F}
+[data-testid=stMetric] * {color:#111827}
+[data-testid=stPlotlyChart] {background:#fff;border:1px solid #E5E7EB;border-radius:14px;overflow:hidden}
+.stButton button,.stDownloadButton button {border-radius:10px;font-weight:600}
+</style>
+<div class="hero"><h1>InsightIQ</h1><p>Transform business data into intelligent decisions.</p></div>""", unsafe_allow_html=True)
+st.sidebar.markdown("## 📊 InsightIQ")
+ICONS = dict(zip(["Dashboard", "Data", "Analytics", "Prediction", "Models", "Assistant", "Reports", "Settings"],
+                 ["🏠", "🗂️", "📈", "🔮", "🧠", "💬", "📄", "⚙️"]))
+page = st.sidebar.radio("Navigate", ["Dashboard", "Data", "Analytics", "Prediction", "Models", "Assistant", "Reports", "Settings"], format_func=lambda p: f"{ICONS[p]}  {p}")
 source = st.sidebar.radio("Data source", ["Live Data", "Demo Data", "Upload My Own Dataset"])
 live = st.cache_data(ttl=6*3600, show_spinner="Fetching live data...")(sources.live)
 if st.sidebar.button("Refresh"): st.cache_data.clear()
@@ -34,6 +50,7 @@ st.sidebar.caption(f"Source: {source}  \nStatus: {status}  \nLast update: "
 if is_live: st.caption(f"U.S. Census Bureau via FRED, RSXFS. Monthly, seasonally adjusted, USD millions, revisable. "
     f"Latest month: {df.order_date.max():%b %Y}.")
 
+st.subheader(f"{ICONS[page]} {page}")
 try:
     if page == "Dashboard":
         if is_live:
@@ -42,10 +59,12 @@ try:
         else: k = data.kpis(df)
         for col, (n, v) in zip(st.columns(len(k)), k.items()): col.metric(n, f"{v:,.1f}" if "%" in n else f"{v:,.0f}")
         if {"order_date", "sales"} <= set(df):
-            st.plotly_chart(px.line(ml.monthly(df), title="Monthly sales"))
-        for dim in ("region", "product"):
-            if {dim, "sales"} <= set(df):
-                st.plotly_chart(px.bar(df.groupby(dim, as_index=False).sales.sum(), x=dim, y="sales"))
+            st.plotly_chart(px.area(ml.monthly(df), title="Monthly sales").update_layout(showlegend=False))
+        dims = [d for d in ("region", "product") if {d, "sales"} <= set(df)]
+        if dims:
+            for col, dim in zip(st.columns(len(dims)), dims):
+                t = df.groupby(dim, as_index=False).sales.sum().nlargest(10, "sales")
+                col.plotly_chart(px.bar(t, x=dim, y="sales", title=f"Sales by {dim}"))
     elif page == "Data":
         st.dataframe(df.head(100)); st.write("Missing values", df.isna().sum())
         st.dataframe(df.describe())
