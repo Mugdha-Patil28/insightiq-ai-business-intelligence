@@ -1,0 +1,6 @@
+__pycache__/
+.env
+.venv/
+*.db
+data/live_cache.csv
+models/

@@ -1,0 +1,8 @@
+services:
+  app:
+    build: .
+    ports: ["8501:8501"]
+  api:
+    build: .
+    command: uvicorn insightiq.api:app --host 0.0.0.0
+    ports: ["8000:8000"]
